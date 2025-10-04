@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>How Well Do You Know Me? 💖</title>
+<style>
+  :root{
+    --bg1:#0f172a; --bg2:#0b1220; --ink:#e6eef8; --sub:#bcd0ef; --accent:#ff9bd3;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;font-family:Inter,system-ui,Segoe UI,Roboto,Arial}
+  body{display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,var(--bg1),var(--bg2) 60%);color:var(--ink)}
+  .app{width:900px;max-width:95vw;border-radius:18px;padding:24px;
+       background:linear-gradient(180deg,rgba(255,255,255,0.03),rgba(255,255,255,0.02));
+       box-shadow:0 10px 40px rgba(2,6,23,.6)}
+  header{display:flex;gap:10px;align-items:center;margin-bottom:10px}
+  h1{margin:0;font-size:22px}
+  p.sub{margin:0;color:var(--sub);font-size:13px}
+  .card{background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.06);
+        border-radius:14px;padding:16px}
+  .btn{background:linear-gradient(90deg,#6fb1ff,#8a6bff);border:0;color:#fff;
+       padding:10px 14px;border-radius:10px;font-weight:700;cursor:pointer}
+  .btn.secondary{background:transparent;border:1px solid rgba(255,255,255,0.12);color:#dbe9ff}
+  .choices{display:grid;gap:10px;margin-top:12px}
+  .choice{padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,0.1);cursor:pointer}
+  .choice:hover{background:rgba(255,255,255,0.06)}
+  .choice.correct{border-color:#7dffa9;background:rgba(125,255,169,0.1)}
+  .choice.wrong{border-color:#ff8ea1;background:rgba(255,142,161,0.1)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+  .progress{color:#bcd0ef;font-size:13px}
+  .hidden{display:none}
+  .result{font-size:18px;line-height:1.6}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="row">
+    <div>
+      <h1>How Well Do You Know Me? 💖</h1>
+      <p class="sub">for my favorite person — answer and find out 😉</p>
+    </div>
+    <button id="restartTop" class="btn secondary hidden">Restart</button>
+  </header>
+
+  <div id="quizCard" class="card">
+    <div id="qText" style="font-size:18px;font-weight:700"></div>
+    <div id="choices" class="choices"></div>
+    <div class="row" style="margin-top:12px">
+      <div class="progress" id="progress"></div>
+      <div class="row" style="gap:8px">
+        <button id="nextBtn" class="btn secondary" disabled>Next ➜</button>
+        <button id="skipBtn" class="btn secondary">Skip</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="resultCard" class="card hidden">
+    <div class="result" id="scoreMsg"></div>
+    <div style="margin-top:12px" class="row">
+      <button id="restartBtn" class="btn">Play again</button>
+      <button id="shareBtn" class="btn secondary">Share result</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const QUESTIONS = [
+  { q: "My #1 instant ramen obsession is…", choices: [
+      "Shin Ramyun", "Spicy Buldak", "Tonkotsu", "Miso Udon"
+    ], answer: 1 },
+
+  { q: "What kind of drinks do I reach for?", choices: [
+      "Zero-sugar everything", "Only juice", "Regular soda", "Only water"
+    ], answer: 0 },
+
+  { q: "What’s the correct way to make me smile fast?", choices: [
+      "Send memes", "Buy me flowers", "Give me kisses from you", "Call me ‘bro’"
+    ], answer: 2 },
+
+  { q: "Elite snack I can demolish in minutes:", choices: [
+      "Pretzels", "Hot Cheetos", "Chocolate chip cookies", "Trail mix"
+    ], answer: 1 },
+
+  { q: "City on my must-go list:", choices: [
+      "Los Angeles", "Paris", "NYC", "Tokyo"
+    ], answer: 2 },
+
+  { q: "Pick the best movie snack combo for me:", choices: [
+      "Popcorn + regular Coke", "Hot Cheetos + zero-sugar drink",
+      "Candy + lemonade", "Nachos + milkshake"
+    ], answer: 1 },
+
+  { q: "If we’re cooking noodles at home, you should…", choices: [
+      "Make it mild", "Make it extra spicy (Buldak!)",
+      "Skip noodles, order pizza", "Add sugar to the broth (pls no)"
+    ], answer: 1 },
+
+  { q: "Perfect mini-date:", choices: [
+      "Grocery run + zero-sugar drinks", "3-hour gym session",
+      "Bird-watching silently", "Coding in separate rooms"
+    ], answer: 0 }
+];
+
+const SHUFFLE_QUESTIONS = false;
+let order = [...Array(QUESTIONS.length).keys()];
+let idx = 0, score = 0, answered = false;
+
+const qText = document.getElementById('qText');
+const choicesDiv = document.getElementById('choices');
+const nextBtn = document.getElementById('nextBtn');
+const skipBtn = document.getElementById('skipBtn');
+const progress = document.getElementById('progress');
+const quizCard = document.getElementById('quizCard');
+const resultCard = document.getElementById('resultCard');
+const scoreMsg = document.getElementById('scoreMsg');
+const restartBtn = document.getElementById('restartBtn');
+const restartTop = document.getElementById('restartTop');
+const shareBtn = document.getElementById('shareBtn');
+
+function renderQuestion(){
+  const q = QUESTIONS[order[idx]];
+  answered = false;
+  nextBtn.disabled = true;
+  qText.textContent = q.q;
+  choicesDiv.innerHTML = "";
+  q.choices.forEach((text, i)=>{
+    const btn = document.createElement('button');
+    btn.className = 'choice';
+    btn.textContent = text;
+    btn.onclick = ()=>pickChoice(i, btn);
+    choicesDiv.appendChild(btn);
+  });
+  progress.textContent = `Question ${idx+1} of ${QUESTIONS.length}`;
+}
+
+function pickChoice(i, btn){
+  if (answered) return;
+  answered = true;
+  const q = QUESTIONS[order[idx]];
+  const buttons = [...choicesDiv.children];
+  buttons.forEach((b, k)=>{
+    if (k === q.answer) b.classList.add('correct');
+    if (k === i && i !== q.answer) b.classList.add('wrong');
+    b.disabled = true;
+  });
+  if (i === q.answer) score++;
+  nextBtn.disabled = false;
+}
+
+function next(){
+  if (idx < QUESTIONS.length - 1){ idx++; renderQuestion(); }
+  else showResult();
+}
+function skip(){ next(); }
+
+function showResult(){
+  quizCard.classList.add('hidden');
+  resultCard.classList.remove('hidden');
+  restartTop.classList.remove('hidden');
+  const pct = Math.round((score / QUESTIONS.length) * 100);
+  let msg = "";
+  if (pct === 100) msg = "PERFECT SCORE 😍 you know me scary well. You owe me a spicy Buldak date + NYC planning session ❤️";
+  else if (pct >= 80) msg = "A- student energy ✨ you definitely know me — now bring Hot Cheetos next time 😋";
+  else if (pct >= 50) msg = "not bad! we need more dates and zero-sugar drinks to study 😉";
+  else msg = "uh oh… guess we need a re-match and extra kisses for every wrong answer 😅";
+  scoreMsg.innerHTML = `You scored <b>${score}/${QUESTIONS.length}</b> (${pct}%).<br>${msg}`;
+}
+
+function restart(){
+  idx = 0; score = 0;
+  quizCard.classList.remove('hidden');
+  resultCard.classList.add('hidden');
+  restartTop.classList.add('hidden');
+  renderQuestion();
+}
+
+shareBtn.addEventListener('click', ()=>{
+  const pct = Math.round((score / QUESTIONS.length) * 100);
+  const text = `I took the “How well do you know me?” quiz and scored ${pct}% 💖 Wanna try?`;
+  if (navigator.share) navigator.share({ title:"Our Quiz 💖", text });
+  else { navigator.clipboard.writeText(text); alert("Result copied! Paste it to share."); }
+});
+nextBtn.addEventListener('click', next);
+skipBtn.addEventListener('click', skip);
+restartBtn.addEventListener('click', restart);
+restartTop.addEventListener('click', restart);
+renderQuestion();
+</script>
+</body>
+</html>
